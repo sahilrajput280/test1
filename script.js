@@ -279,7 +279,7 @@ async function renderSignalsByCategory(categoryResults) {
 
         signals.forEach(signal => {
             const date = formatDate(signal.metadata_published_date);
-            const contentText = truncateText(signal.pagecontent, 220);
+            const contentText = signal.pagecontent || '';
 
             html += `
                 <div class="signal-item">
