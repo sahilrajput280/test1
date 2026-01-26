@@ -34,9 +34,7 @@ function setupHeaderActions() {
 
     // Search button
     const searchBtn = document.getElementById('search-btn');
-    searchBtn.addEventListener('click', () => {
-        alert('Search functionality coming soon!');
-    });
+    searchBtn.addEventListener('click', openSearchModal);
 
     // Menu button
     const menuBtn = document.getElementById('menu-btn');
@@ -336,3 +334,285 @@ function truncateText(text, maxLength) {
     if (text.length <= maxLength) return text;
     return text.slice(0, maxLength).trim() + '…';
 }
+
+// ---------------- SEARCH FUNCTIONALITY ----------------
+
+let currentSearchResults = [];
+let currentSearchPage = 1;
+const SEARCH_RESULTS_PER_PAGE = 10;
+
+function openSearchModal() {
+    const modal = document.getElementById('search-modal');
+    const searchInput = document.getElementById('search-input');
+    modal.classList.remove('hidden');
+    searchInput.focus();
+    
+    // Reset search
+    searchInput.value = '';
+    document.getElementById('search-results-container').innerHTML = '<div class="search-placeholder">Enter a search term to find content</div>';
+}
+
+function closeSearchModal() {
+    const modal = document.getElementById('search-modal');
+    modal.classList.add('hidden');
+}
+
+function setupSearchListeners() {
+    const closeBtn = document.getElementById('search-close-btn');
+    const submitBtn = document.getElementById('search-submit-btn');
+    const searchInput = document.getElementById('search-input');
+    const modal = document.getElementById('search-modal');
+    
+    closeBtn.addEventListener('click', closeSearchModal);
+    
+    // Close on backdrop click
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            closeSearchModal();
+        }
+    });
+    
+    // Close on Escape key
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+            closeSearchModal();
+        }
+    });
+    
+    // Submit on button click
+    submitBtn.addEventListener('click', performSearch);
+    
+    // Submit on Enter key
+    searchInput.addEventListener('keypress', (e) => {
+        if (e.key === 'Enter') {
+            performSearch();
+        }
+    });
+}
+
+async function performSearch() {
+    const searchInput = document.getElementById('search-input');
+    const query = searchInput.value.trim();
+    const resultsContainer = document.getElementById('search-results-container');
+    const submitBtn = document.getElementById('search-submit-btn');
+    
+    if (!query) {
+        resultsContainer.innerHTML = '<div class="search-placeholder">Please enter a search term</div>';
+        return;
+    }
+    
+    // Show loading state
+    submitBtn.disabled = true;
+    resultsContainer.innerHTML = `
+        <div class="loading-state">
+            <div class="spinner"></div>
+            <div class="loading-text">Searching...</div>
+        </div>
+    `;
+    
+    try {
+        // Search in pagecontent using Supabase's text search
+        const { data, error } = await supabaseClient
+            .from('progressive')
+            .select('id, category, pagecontent, metadata_published_date, source_type, metadata_source')
+            .ilike('pagecontent', `%${query}%`)
+            .not('pagecontent', 'is', null)
+            .neq('pagecontent', '')
+            .order('metadata_published_date', { ascending: false, nullsLast: true })
+            .limit(100); // Limit to 100 results for performance
+        
+        if (error) throw error;
+        
+        currentSearchResults = data || [];
+        currentSearchPage = 1;
+        
+        renderSearchResults(query);
+        
+    } catch (error) {
+        console.error('SEARCH ERROR →', error);
+        resultsContainer.innerHTML = `
+            <div class="error-state">
+                Search failed. Please try again.
+                <br><small>${error.message}</small>
+            </div>
+        `;
+    } finally {
+        submitBtn.disabled = false;
+    }
+}
+
+function renderSearchResults(query) {
+    const resultsContainer = document.getElementById('search-results-container');
+    
+    if (currentSearchResults.length === 0) {
+        resultsContainer.innerHTML = `
+            <div class="search-no-results">
+                <div class="search-no-results-icon">🔍</div>
+                <div class="search-no-results-text">No results found for "${escapeHtmlSearch(query)}"</div>
+            </div>
+        `;
+        return;
+    }
+    
+    const totalPages = Math.ceil(currentSearchResults.length / SEARCH_RESULTS_PER_PAGE);
+    const startIndex = (currentSearchPage - 1) * SEARCH_RESULTS_PER_PAGE;
+    const endIndex = startIndex + SEARCH_RESULTS_PER_PAGE;
+    const pageResults = currentSearchResults.slice(startIndex, endIndex);
+    
+    let html = `
+        <div class="search-stats">
+            Found ${currentSearchResults.length} result${currentSearchResults.length !== 1 ? 's' : ''} for "<strong>${escapeHtmlSearch(query)}</strong>"
+            ${totalPages > 1 ? ` (Page ${currentSearchPage} of ${totalPages})` : ''}
+        </div>
+    `;
+    
+    pageResults.forEach(result => {
+        const content = highlightSearchTerm(result.pagecontent, query, 200);
+        const date = formatDate(result.metadata_published_date);
+        const source = result.metadata_source || 'N/A';
+        const isUrl = source.startsWith('http');
+        
+        let displaySource = source;
+        if (isUrl) {
+            try {
+                const url = new URL(source);
+                displaySource = url.hostname.replace('www.', '');
+            } catch (e) {
+                displaySource = source;
+            }
+        }
+        
+        html += `
+            <div class="search-result-item">
+                <div class="search-result-header">
+                    <div class="search-result-category">${escapeHtmlSearch(result.category || 'Uncategorized')}</div>
+                    <div class="search-result-date">${date}</div>
+                </div>
+                <div class="search-result-content">${content}</div>
+                <div class="search-result-meta">
+                    <div class="search-result-type">
+                        <span>Type:</span> ${escapeHtmlSearch(result.source_type || 'N/A')}
+                    </div>
+                    <div class="search-result-source">
+                        <span>Source:</span>
+                        ${isUrl
+                            ? `<a href="${escapeHtmlSearch(source)}" target="_blank" rel="noopener noreferrer" title="${escapeHtmlSearch(source)}">${escapeHtmlSearch(displaySource)}</a>`
+                            : escapeHtmlSearch(displaySource)
+                        }
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+    
+    // Add pagination if needed
+    if (totalPages > 1) {
+        html += renderSearchPagination(totalPages, query);
+    }
+    
+    resultsContainer.innerHTML = html;
+}
+
+function renderSearchPagination(totalPages, query) {
+    let html = '<div class="pagination">';
+    
+    // Previous button
+    if (currentSearchPage > 1) {
+        html += `<button class="page-btn" onclick="navigateSearchPage(${currentSearchPage - 1}, '${escapeForJs(query)}')">← Previous</button>`;
+    } else {
+        html += `<span class="page-btn disabled">← Previous</span>`;
+    }
+    
+    // Page numbers
+    const maxVisiblePages = 5;
+    let startPage = Math.max(1, currentSearchPage - 2);
+    let endPage = Math.min(totalPages, startPage + maxVisiblePages - 1);
+    
+    if (endPage - startPage < maxVisiblePages - 1) {
+        startPage = Math.max(1, endPage - maxVisiblePages + 1);
+    }
+    
+    if (startPage > 1) {
+        html += `<button class="page-btn" onclick="navigateSearchPage(1, '${escapeForJs(query)}')">1</button>`;
+        if (startPage > 2) {
+            html += `<span class="page-btn disabled">...</span>`;
+        }
+    }
+    
+    for (let i = startPage; i <= endPage; i++) {
+        if (i === currentSearchPage) {
+            html += `<span class="page-btn active">${i}</span>`;
+        } else {
+            html += `<button class="page-btn" onclick="navigateSearchPage(${i}, '${escapeForJs(query)}')">${i}</button>`;
+        }
+    }
+    
+    if (endPage < totalPages) {
+        if (endPage < totalPages - 1) {
+            html += `<span class="page-btn disabled">...</span>`;
+        }
+        html += `<button class="page-btn" onclick="navigateSearchPage(${totalPages}, '${escapeForJs(query)}')">${totalPages}</button>`;
+    }
+    
+    // Next button
+    if (currentSearchPage < totalPages) {
+        html += `<button class="page-btn" onclick="navigateSearchPage(${currentSearchPage + 1}, '${escapeForJs(query)}')">Next →</button>`;
+    } else {
+        html += `<span class="page-btn disabled">Next →</span>`;
+    }
+    
+    html += '</div>';
+    return html;
+}
+
+function navigateSearchPage(page, query) {
+    currentSearchPage = page;
+    renderSearchResults(query);
+    document.getElementById('search-results-container').scrollTop = 0;
+}
+
+function highlightSearchTerm(text, searchTerm, contextLength = 200) {
+    if (!text) return '';
+    
+    const lowerText = text.toLowerCase();
+    const lowerTerm = searchTerm.toLowerCase();
+    const index = lowerText.indexOf(lowerTerm);
+    
+    if (index === -1) {
+        // Term not found, show beginning
+        return escapeHtmlSearch(truncateText(text, contextLength));
+    }
+    
+    // Calculate excerpt around the match
+    const start = Math.max(0, index - Math.floor(contextLength / 2));
+    const end = Math.min(text.length, start + contextLength);
+    let excerpt = text.slice(start, end);
+    
+    if (start > 0) excerpt = '...' + excerpt;
+    if (end < text.length) excerpt = excerpt + '...';
+    
+    // Highlight the search term (case-insensitive)
+    const regex = new RegExp(`(${escapeRegex(searchTerm)})`, 'gi');
+    excerpt = escapeHtmlSearch(excerpt).replace(regex, '<mark>$1</mark>');
+    
+    return excerpt;
+}
+
+function escapeHtmlSearch(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+}
+
+function escapeRegex(str) {
+    return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function escapeForJs(str) {
+    return str.replace(/'/g, "\\'").replace(/"/g, '\\"');
+}
+
+// Initialize search listeners
+document.addEventListener('DOMContentLoaded', () => {
+    setupSearchListeners();
+});
