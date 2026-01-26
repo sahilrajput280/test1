@@ -288,11 +288,10 @@ async function renderSignalsByCategory(categoryResults) {
             `;
         });
 
-        // Add View All link with page count for this category
+        // Add View All link for this category
         const viewAllUrl = `evidence.html#category=${encodeURIComponent(category)}&range=${currentFilters.timeRange}`;
         html += `
             <div class="view-all-container">
-                <span class="page-count-hint">${totalPages} page${totalPages !== 1 ? 's' : ''} available</span>
                 <a href="${viewAllUrl}" class="view-all-btn">
                     View All
                     <span>→</span>
