@@ -481,8 +481,10 @@ function renderSearchResults(query) {
             }
         }
         
+        const resultIndex = currentSearchResults.indexOf(result);
+        
         html += `
-            <div class="search-result-item">
+            <div class="search-result-item" onclick="openSearchResultDetail(${resultIndex})" style="cursor: pointer;">
                 <div class="search-result-header">
                     <div class="search-result-category">${escapeHtmlSearch(result.category || 'Uncategorized')}</div>
                     <div class="search-result-date">${date}</div>
@@ -495,7 +497,7 @@ function renderSearchResults(query) {
                     <div class="search-result-source">
                         <span>Source:</span>
                         ${isUrl
-                            ? `<a href="${escapeHtmlSearch(source)}" target="_blank" rel="noopener noreferrer" title="${escapeHtmlSearch(source)}">${escapeHtmlSearch(displaySource)}</a>`
+                            ? `<a href="${escapeHtmlSearch(source)}" target="_blank" rel="noopener noreferrer" title="${escapeHtmlSearch(source)}" onclick="event.stopPropagation();">${escapeHtmlSearch(displaySource)}</a>`
                             : escapeHtmlSearch(displaySource)
                         }
                     </div>
@@ -611,7 +613,76 @@ function escapeForJs(str) {
     return str.replace(/'/g, "\\'").replace(/"/g, '\\"');
 }
 
+// ---------------- SEARCH RESULT DETAIL MODAL ----------------
+
+function openSearchResultDetail(index) {
+    const result = currentSearchResults[index];
+    if (!result) return;
+    
+    const modal = document.getElementById('search-detail-modal');
+    const detailContent = document.getElementById('search-detail-content');
+    const detailCategory = document.getElementById('search-detail-category');
+    const detailDate = document.getElementById('search-detail-date');
+    const detailType = document.getElementById('search-detail-type');
+    const detailSource = document.getElementById('search-detail-source');
+    
+    const date = formatDate(result.metadata_published_date);
+    const source = result.metadata_source || 'N/A';
+    const isUrl = source.startsWith('http');
+    
+    let displaySource = source;
+    if (isUrl) {
+        try {
+            const url = new URL(source);
+            displaySource = url.hostname.replace('www.', '');
+        } catch (e) {
+            displaySource = source;
+        }
+    }
+    
+    detailCategory.textContent = result.category || 'Uncategorized';
+    detailDate.textContent = date;
+    detailType.textContent = result.source_type || 'N/A';
+    
+    if (isUrl) {
+        detailSource.innerHTML = `<a href="${escapeHtmlSearch(source)}" target="_blank" rel="noopener noreferrer" style="color: #1976d2; text-decoration: none;">${escapeHtmlSearch(displaySource)}</a>`;
+    } else {
+        detailSource.textContent = displaySource;
+    }
+    
+    detailContent.textContent = result.pagecontent || 'No content available';
+    
+    modal.classList.remove('hidden');
+}
+
+function closeSearchDetailModal() {
+    const modal = document.getElementById('search-detail-modal');
+    modal.classList.add('hidden');
+}
+
+function setupSearchDetailListeners() {
+    const closeBtn = document.getElementById('search-detail-close-btn');
+    const modal = document.getElementById('search-detail-modal');
+    
+    closeBtn.addEventListener('click', closeSearchDetailModal);
+    
+    // Close on backdrop click
+    modal.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            closeSearchDetailModal();
+        }
+    });
+    
+    // Close on Escape key
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && !modal.classList.contains('hidden')) {
+            closeSearchDetailModal();
+        }
+    });
+}
+
 // Initialize search listeners
 document.addEventListener('DOMContentLoaded', () => {
     setupSearchListeners();
+    setupSearchDetailListeners();
 });
