@@ -5,8 +5,11 @@ const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
 let currentFilters = {
     categories: ['Technology', 'Partnerships', 'Products', 'Miscellaneous'],
-    timeRange: '30' // 30 | 90 | 180 | misc
+    timeRange: '30', // 30 | 90 | 180 | misc
+    sources: [] // will be populated dynamically
 };
+
+let availableSources = []; // stores all unique source types from database
 
 // ---------------- INIT ----------------
 
@@ -14,6 +17,7 @@ document.addEventListener('DOMContentLoaded', () => {
     setupEventListeners();
     setupHeaderActions();
     loadSourceStats();
+    loadAvailableSources();
     loadSignals();
 });
 
@@ -25,6 +29,52 @@ function setupEventListeners() {
 
     const timeRangeRadios = document.querySelectorAll('input[name="time-range"]');
     timeRangeRadios.forEach(r => r.addEventListener('change', handleFilterChange));
+}
+
+// Load available sources and populate checkboxes
+async function loadAvailableSources() {
+    try {
+        // Fetch distinct source_type values
+        const { data, error } = await supabaseClient
+            .from('progressive')
+            .select('source_type')
+            .not('source_type', 'is', null)
+            .neq('source_type', '');
+
+        if (error) throw error;
+
+        // Get unique sources
+        const uniqueSources = [...new Set(data.map(item => item.source_type))].sort();
+        availableSources = uniqueSources;
+
+        console.log('AVAILABLE SOURCES →', uniqueSources);
+
+        // Populate checkboxes and set all as checked by default
+        const sourcesGroup = document.getElementById('sources-group');
+        let sourcesHtml = '';
+
+        uniqueSources.forEach((source, index) => {
+            const sourceId = `source-${index}`;
+            sourcesHtml += `
+                <div class="checkbox-item">
+                    <input type="checkbox" id="${sourceId}" name="source-filter" value="${source}" checked>
+                    <label for="${sourceId}">${source}</label>
+                </div>
+            `;
+        });
+
+        sourcesGroup.innerHTML = sourcesHtml;
+
+        // Set all sources as selected by default
+        currentFilters.sources = uniqueSources;
+
+        // Add event listeners to newly created checkboxes
+        const sourceCheckboxes = document.querySelectorAll('input[name="source-filter"]');
+        sourceCheckboxes.forEach(cb => cb.addEventListener('change', handleFilterChange));
+
+    } catch (error) {
+        console.error('Error loading sources:', error);
+    }
 }
 
 function setupHeaderActions() {
@@ -66,8 +116,13 @@ function handleFilterChange() {
     const selectedTimeRange =
         document.querySelector('input[name="time-range"]:checked')?.value || '30';
 
+    const selectedSources = [];
+    document.querySelectorAll('input[name="source-filter"]:checked')
+        .forEach(cb => selectedSources.push(cb.value));
+
     currentFilters.categories = selectedCategories;
     currentFilters.timeRange = selectedTimeRange;
+    currentFilters.sources = selectedSources;
 
     console.log('ACTIVE FILTERS →', currentFilters);
 
@@ -186,6 +241,11 @@ async function loadSignals() {
                 .ilike('category', `%${category.replace(/s$/, '')}%`)
                 .not('pagecontent', 'is', null)
                 .neq('pagecontent', '');
+
+            // Apply source filter if sources are selected
+            if (currentFilters.sources.length > 0) {
+                query = query.in('source_type', currentFilters.sources);
+            }
 
             if (dateWindow.type === 'range') {
                 query = query.gte('metadata_published_date', dateWindow.from);
