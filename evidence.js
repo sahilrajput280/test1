@@ -317,7 +317,17 @@ function escapeHtml(text) {
 
 // ---------------- INIT ----------------
 
-document.addEventListener('DOMContentLoaded', loadEvidence);
+function initDarkMode() {
+    // Check for saved dark mode preference from main page
+    if (localStorage.getItem('darkMode') === 'enabled') {
+        document.body.classList.add('dark-mode');
+    }
+}
+
+document.addEventListener('DOMContentLoaded', () => {
+    initDarkMode();
+    loadEvidence();
+});
 
 // Reload when hash changes (pagination)
 window.addEventListener('hashchange', loadEvidence);
