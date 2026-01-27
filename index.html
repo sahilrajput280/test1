@@ -973,6 +973,57 @@ body.dark-mode .search-stats {
     color: #b0b0b0;
 }
 
+/* Chatbot Dark Mode Styles */
+body.dark-mode .flowise-chatbot-button {
+    background-color: #64b5f6 !important;
+}
+
+body.dark-mode .flowise-chat-window {
+    background-color: #2d2d2d !important;
+}
+
+body.dark-mode .flowise-chat-window .chat-title {
+    background-color: #1a1a1a !important;
+    color: #e0e0e0 !important;
+}
+
+body.dark-mode .flowise-chat-window .bot-message {
+    background-color: #3d3d3d !important;
+    color: #e0e0e0 !important;
+}
+
+body.dark-mode .flowise-chat-window .user-message {
+    background-color: #1976d2 !important;
+    color: #ffffff !important;
+}
+
+body.dark-mode .flowise-chat-window .input-container {
+    background-color: #1a1a1a !important;
+    border-top-color: #404040 !important;
+}
+
+body.dark-mode .flowise-chat-window input[type="text"],
+body.dark-mode .flowise-chat-window textarea {
+    background-color: #3d3d3d !important;
+    color: #ffffff !important;
+    border-color: #505050 !important;
+    caret-color: #ffffff !important;
+}
+
+body.dark-mode .flowise-chat-window .send-button {
+    background-color: #1976d2 !important;
+}
+
+body.dark-mode .flowise-chat-window .starter-prompt {
+    background-color: #3d3d3d !important;
+    color: #e0e0e0 !important;
+    border-color: #505050 !important;
+}
+
+body.dark-mode .flowise-chat-window .starter-prompt:hover {
+    background-color: #4d4d4d !important;
+}
+
 .search-detail-modal-content {
     background-color: #ffffff;
     border-radius: 8px;
@@ -1277,7 +1328,23 @@ body.dark-mode .search-detail-full-content {
 
 <script type="module">
     import Chatbot from "https://cdn.jsdelivr.net/npm/flowise-embed/dist/web.js"
-    Chatbot.init({
+    
+    // Store chatbot instance globally so we can reinitialize it
+    window.chatbotInstance = null;
+    
+    // Function to initialize chatbot with current theme
+    window.initializeChatbot = function() {
+        const isDarkMode = document.body.classList.contains('dark-mode');
+        
+        // Destroy existing chatbot if it exists
+        if (window.chatbotInstance) {
+            const chatButton = document.querySelector('.flowise-chatbot-button');
+            const chatWindow = document.querySelector('.flowise-chat-window');
+            if (chatButton) chatButton.remove();
+            if (chatWindow) chatWindow.remove();
+        }
+        
+        window.chatbotInstance = Chatbot.init({
         chatflowid: "1928c533-f05d-40a9-8525-6c730ccb7cdf",
         apiHost: "https://cloud.flowiseai.com",
         chatflowConfig: {
@@ -1342,7 +1409,7 @@ body.dark-mode .search-detail-full-content {
         /* 4) Error message updated */
         errorMessage: "I faced an error. Please connect with me later.",
  
-        backgroundColor: "#ffffff",
+        backgroundColor: document.body.classList.contains('dark-mode') ? "#2d2d2d" : "#ffffff",
         /* 9) Removed backgroundImage placeholder */
  
         height: 500,
@@ -1364,8 +1431,8 @@ body.dark-mode .search-detail-full-content {
         renderHTML: true,
  
         botMessage: {
-          backgroundColor: "#f7f8ff",
-          textColor: "#303235",
+          backgroundColor: document.body.classList.contains('dark-mode') ? "#3d3d3d" : "#f7f8ff",
+          textColor: document.body.classList.contains('dark-mode') ? "#e0e0e0" : "#303235",
           showAvatar: true,
  
           avatarSrc:
@@ -1382,8 +1449,8 @@ body.dark-mode .search-detail-full-content {
  
         textInput: {
           placeholder: "Type your question",
-          backgroundColor: "#ffffff",
-          textColor: "#303235",
+          backgroundColor: document.body.classList.contains('dark-mode') ? "#3d3d3d" : "#ffffff",
+          textColor: document.body.classList.contains('dark-mode') ? "#ffffff" : "#303235",
           sendButtonColor: "#3B81F6",
           maxChars: 5000,
  
@@ -1392,8 +1459,11 @@ body.dark-mode .search-detail-full-content {
             "You exceeded the character limit. Please input less than 5000 characters.",
  
           autoFocus: true,
-                    sendMessageSound: false,
-                    receiveMessageSound: false,
+          sendMessageSound: false,
+          receiveMessageSound: false
+        },
+        
+        footer: {
           textColor: "#303235",
           text: "Powered by",
           company: "StrideAI",
@@ -1402,6 +1472,10 @@ body.dark-mode .search-detail-full-content {
       }
     }
   });
+    };
+    
+    // Initialize chatbot on page load
+    window.initializeChatbot();
 </script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="script.js"></script>

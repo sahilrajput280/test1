@@ -106,6 +106,11 @@ function toggleDarkMode() {
     } else {
         localStorage.setItem('darkMode', 'disabled');
     }
+    
+    // Reinitialize chatbot with new theme
+    if (typeof window.initializeChatbot === 'function') {
+        window.initializeChatbot();
+    }
 }
 
 function handleFilterChange() {
