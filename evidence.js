@@ -47,7 +47,8 @@ function getTimeRangeLabel(range) {
 // ---------------- DATE WINDOW ----------------
 
 function getDateWindow(range) {
-    const now = new Date();
+    // Fixed reference date: January 1, 2026
+    const now = new Date('2026-01-01T23:59:59Z');
 
     if (range === 'misc') return { type: 'null' };
 
@@ -59,7 +60,8 @@ function getDateWindow(range) {
 
     if (days === 30) {
         from.setDate(now.getDate() - 30);
-        return { type: 'range', from: from.toISOString(), to: null };
+        // Keep 'to' as reference date (Jan 1, 2026)
+        return { type: 'range', from: from.toISOString(), to: to.toISOString() };
     }
 
     if (days === 90) {
@@ -134,10 +136,9 @@ async function loadEvidence() {
 
         // ---- DATE WINDOW FILTER ----
         if (dateWindow.type === 'range') {
-            query = query.gte('metadata_published_date', dateWindow.from);
-            if (dateWindow.to) {
-                query = query.lt('metadata_published_date', dateWindow.to);
-            }
+            query = query
+                .gte('metadata_published_date', dateWindow.from)
+                .lte('metadata_published_date', dateWindow.to);
         } else if (dateWindow.type === 'null') {
             query = query.is('metadata_published_date', null);
         }

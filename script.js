@@ -137,7 +137,8 @@ function handleFilterChange() {
 // ---------------- DATE WINDOW ----------------
 
 function getDateWindow(range) {
-    const now = new Date();
+    // Fixed reference date: January 1, 2026
+    const now = new Date('2026-01-01T23:59:59Z');
 
     if (range === 'misc') {
         return { type: 'null' };
@@ -151,6 +152,7 @@ function getDateWindow(range) {
 
     if (days === 30) {
         from.setDate(now.getDate() - 30);
+        // Keep 'to' as reference date (Jan 1, 2026)
     } else if (days === 90) {
         from.setDate(now.getDate() - 90);
         to.setDate(now.getDate() - 30);
@@ -162,7 +164,7 @@ function getDateWindow(range) {
     return {
         type: 'range',
         from: from.toISOString(),
-        to: days === 30 ? null : to.toISOString()
+        to: to.toISOString()
     };
 }
 
@@ -253,10 +255,9 @@ async function loadSignals() {
             }
 
             if (dateWindow.type === 'range') {
-                query = query.gte('metadata_published_date', dateWindow.from);
-                if (dateWindow.to) {
-                    query = query.lt('metadata_published_date', dateWindow.to);
-                }
+                query = query
+                    .gte('metadata_published_date', dateWindow.from)
+                    .lte('metadata_published_date', dateWindow.to);
             } else if (dateWindow.type === 'null') {
                 query = query.is('metadata_published_date', null);
             }
